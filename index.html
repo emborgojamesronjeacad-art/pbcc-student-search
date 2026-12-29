@@ -16,12 +16,16 @@ main{max-width:1050px;margin:35px auto;padding:0 18px}
 .panel{background:white;border-radius:12px;padding:25px;box-shadow:0 3px 15px #0000000d;margin-bottom:20px}
 h2{margin-top:0;color:#075b35}
 .center{text-align:center}
-#login{
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  margin:20px auto;
-  width:100%;
+#login {
+  width: 100%;
+  display: block;
+  text-align: center;
+  margin: 20px auto;
+}
+
+#login > div {
+  display: table !important;
+  margin: 0 auto !important;
 }
 input,select{width:100%;padding:12px;border:1px solid #ccd6ce;border-radius:7px;font-size:15px;background:white}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:15px 0}
