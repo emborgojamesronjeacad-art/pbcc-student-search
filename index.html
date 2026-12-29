@@ -1,0 +1,153 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PBCC Student Search</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f6f3;color:#24332a}
+header{background:#075b35;color:white;padding:25px 20px;text-align:center}
+header h1{margin:0;font-size:25px}
+header p{margin:7px 0 0;font-size:14px}
+main{max-width:1050px;margin:35px auto;padding:0 18px}
+.panel{background:white;border-radius:12px;padding:25px;box-shadow:0 3px 15px #0000000d;margin-bottom:20px}
+h2{margin-top:0;color:#075b35}
+.center{text-align:center}
+#login{margin:20px auto}
+input,select{width:100%;padding:12px;border:1px solid #ccd6ce;border-radius:7px;font-size:15px;background:white}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:15px 0}
+button{background:#087443;color:white;border:0;padding:12px 20px;border-radius:7px;cursor:pointer;font-weight:bold}
+button:hover{background:#055b34}
+#status{margin:15px 0;color:#52645a;font-size:14px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:13px 10px;text-align:left;border-bottom:1px solid #e5ebe6}
+th{background:#edf4ef;color:#075b35}
+.empty{text-align:center;padding:25px;color:#718078}
+#app{display:none}
+@media(max-width:650px){.filters{grid-template-columns:1fr}header h1{font-size:21px}.panel{padding:18px}}
+</style>
+</head>
+<body>
+<header>
+<h1>PANGANTUCAN BUKIDNON COMMUNITY COLLEGE</h1>
+<p>STUDENT SEARCH PORTAL</p>
+<hr style="max-width:350px;border:0;border-top:1px solid #ffffff66;margin:15px auto">
+<p>Office of College Registrar</p>
+<p>Admissions and Testing Services</p>
+</header>
+<main>
+<section class="panel center" id="loginPanel">
+<h2>Welcome, PBCC Staff!</h2>
+<p>Sign in using your authorized Google account to access the student directory.</p>
+<div id="login"></div>
+<p id="loginStatus">Please sign in to continue.</p>
+</section>
+
+<section id="app">
+<div class="panel">
+<h2>Student Directory</h2>
+<p>Search for students using their ID number, name, or program.</p>
+<div class="filters">
+<input id="query" placeholder="Enter student ID, name, or keyword">
+<select id="program"><option value="">All Programs</option></select>
+<select id="year"><option value="">All Year Levels</option></select>
+</div>
+<button onclick="searchStudents()">Search Students</button>
+<button onclick="clearSearch()" style="background:#64756a">Clear</button>
+<p id="status">Ready to search.</p>
+</div>
+
+<div class="panel">
+<h2>Search Results</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Student ID</th><th>Full Name</th><th>Program</th><th>Year Level</th></tr></thead>
+<tbody id="results"><tr><td colspan="4" class="empty">Sign in to access the directory.</td></tr></tbody>
+</table>
+</div>
+</div>
+</section>
+</main>
+
+<script>
+const CLIENT_ID="537948422563-4db4ibts4v3501aftu9hfle4avj20o0h.apps.googleusercontent.com";
+const API_URL="https://pbcc-student-search-api.emborgojamesronje-acad.workers.dev/";
+let idToken="";
+
+function initializeGoogle(){
+  if(!window.google || !google.accounts){setTimeout(initializeGoogle,300);return;}
+  google.accounts.id.initialize({
+    client_id:CLIENT_ID,
+    callback:handleCredential
+  });
+  google.accounts.id.renderButton(document.getElementById("login"),{
+    theme:"outline",size:"large",shape:"rectangular",text:"signin_with"
+  });
+}
+function handleCredential(response){
+  idToken=response.credential;
+  document.getElementById("loginStatus").textContent="Verifying your account...";
+  document.getElementById("loginPanel").style.display="none";
+  document.getElementById("app").style.display="block";
+  loadOptions();
+}
+async function apiRequest(payload){
+  const response=await fetch(API_URL,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({...payload,idToken})
+  });
+  const data=await response.json();
+  if(!response.ok || data.error)throw new Error(data.error||"Request failed.");
+  return data;
+}
+async function loadOptions(){
+  try{
+    const data=await apiRequest({action:"options"});
+    const programs=data.data.programs||[];
+    const years=data.data.years||[];
+    programs.forEach(value=>document.getElementById("program").add(new Option(value,value)));
+    years.forEach(value=>document.getElementById("year").add(new Option(value,value)));
+    document.getElementById("status").textContent="Signed in. Student directory is ready.";
+  }catch(error){
+    document.getElementById("status").textContent=error.message;
+  }
+}
+async function searchStudents(){
+  const query=document.getElementById("query").value.trim();
+  if(query.length<2){document.getElementById("status").textContent="Enter at least two characters.";return;}
+  document.getElementById("status").textContent="Searching...";
+  try{
+    const data=await apiRequest({
+      action:"search",
+      query,
+      selectedProgram:document.getElementById("program").value,
+      selectedYear:document.getElementById("year").value
+    });
+    const results=data.data.results||[];
+    document.getElementById("status").textContent="Total records found: "+data.data.totalRecords;
+    document.getElementById("results").innerHTML=results.length?results.map(student=>
+      `<tr><td>${escapeHTML(student.id)}</td><td>${escapeHTML(student.fullName)}</td><td>${escapeHTML(student.program)}</td><td>${escapeHTML(student.yearLevel)}</td></tr>`
+    ).join(""):'<tr><td colspan="4" class="empty">No matching students found.</td></tr>';
+  }catch(error){
+    document.getElementById("status").textContent=error.message;
+  }
+}
+function escapeHTML(value){
+  return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+}
+function clearSearch(){
+  document.getElementById("query").value="";
+  document.getElementById("program").value="";
+  document.getElementById("year").value="";
+  document.getElementById("results").innerHTML='<tr><td colspan="4" class="empty">Enter a search keyword.</td></tr>';
+  document.getElementById("status").textContent="Search cleared.";
+}
+window.addEventListener("load",initializeGoogle);
+</script>
+</body>
+</html>
